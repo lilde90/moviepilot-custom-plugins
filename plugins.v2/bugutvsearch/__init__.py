@@ -175,7 +175,48 @@ class BugutvSearch(_PluginBase):
     # ===== Monitor =====
 
     def _monitor_new_posts(self):
-        pass
+        """定时监控bugutv首页新内容，自动创建订阅"""
+        if not self._enabled or not self._auto_subscribe:
+            return
+
+        logger.info("布谷TV开始监控新内容...")
+        items = self._fetch_search_results("", "")
+        if not items:
+            return
+
+        seen_key = "seen_posts"
+        seen_posts = set(self.get_data(seen_key) or [])
+
+        new_posts = []
+        for item in items:
+            if item["url"] not in seen_posts:
+                new_posts.append(item)
+
+        if not new_posts:
+            logger.info(f"布谷TV监控: 无新内容 ({len(items)} 条已存在)")
+            return
+
+        logger.info(f"布谷TV监控: 发现 {len(new_posts)} 条新内容")
+
+        for post in new_posts:
+            mtype = self._detect_media_type(post["title"])
+            logger.info(f"布谷TV新内容: [{mtype.value if mtype else '?'}] {post['title']}")
+            try:
+                SubscribeChain().add(
+                    title=post["title"],
+                    year=datetime.now().strftime("%Y"),
+                    mtype=mtype,
+                    source="bugutv",
+                    message=False,
+                )
+            except Exception as e:
+                logger.warning(f"添加订阅失败 [{post['title']}]: {e}")
+
+        seen_posts.update(item["url"] for item in new_posts)
+        # 保留最近200条
+        if len(seen_posts) > 200:
+            seen_posts = set(list(seen_posts)[-200:])
+        self.save_data(seen_key, list(seen_posts))
 
     # ===== Core =====
 
@@ -314,4 +355,12 @@ class BugutvSearch(_PluginBase):
         return None
 
     def _detect_media_type(self, title: str) -> Optional[MediaType]:
-        pass
+        """根据标题关键词推断媒体类型"""
+        tv_patterns = [
+            r'第\s*\d+\s*季', r'S\d{2}', r'S\d{1}\b', r'EP?\d+',
+            r'第\s*\d+\s*集', r'季', r'集',
+        ]
+        for pattern in tv_patterns:
+            if re.search(pattern, title, re.IGNORECASE):
+                return MediaType.TV
+        return MediaType.MOVIE
