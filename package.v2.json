@@ -1,0 +1,17 @@
+{
+  "LibraryScraper": {
+    "name": "媒体库刮削(增强版)",
+    "description": "定时对媒体库进行刮削，补齐缺失元数据和图片。支持4K原盘识别、BDMV目录跳过、Fanart频率控制、Kodi命名兼容。",
+    "labels": "刮削",
+    "version": "3.0.0",
+    "icon": "scraper.png",
+    "author": "lilde90",
+    "level": 1,
+    "history": {
+      "v3.0.0": "基于jxxghp版本增强：支持4K UHD蓝光原盘识别、自动跳过BDMV/STREAM子目录、Fanart访问频率控制、Kodi兼容命名",
+      "v2.1.1": "原始版本 - 调整目录计算方法，以支持更多重命名格式",
+      "v2.1": "原始版本 - 优化执行周期输入",
+      "v2.0": "原始版本 - 兼容MoviePilot V2 版本"
+    }
+  }
+}
