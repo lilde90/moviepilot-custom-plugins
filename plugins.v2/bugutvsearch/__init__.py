@@ -148,10 +148,29 @@ class BugutvSearch(_PluginBase):
     # ===== API endpoints =====
 
     async def _api_test_cookie(self):
-        pass
+        """测试Cookie是否有效"""
+        req = RequestUtils(
+            cookies=self._cookie,
+            ua=settings.USER_AGENT,
+            timeout=15,
+            content_type="text/html",
+            accept_type="text/html",
+        )
+        try:
+            res = req.get(self._base_url)
+            if not res or res.status_code != 200:
+                return {"status": "error", "message": f"请求失败: HTTP {res.status_code if res else 'no response'}"}
+            html = res.text
+            if "wp-login.php" in html or ("登录" in html and "password" in html.lower()):
+                return {"status": "error", "message": "Cookie已过期或无效，返回了登录页面"}
+            return {"status": "ok", "message": "Cookie有效", "url": self._base_url}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
 
     async def _api_search(self, keyword: str, cat: str = ""):
-        pass
+        """手动搜索测试"""
+        items = self._fetch_search_results(keyword, cat)
+        return {"status": "ok", "keyword": keyword, "count": len(items), "results": items}
 
     # ===== Monitor =====
 
