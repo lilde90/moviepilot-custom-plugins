@@ -160,8 +160,56 @@ class BugutvSearch(_PluginBase):
 
     # ===== Core =====
 
-    def _do_search(self, site: dict, keyword: str, mtype, cat, page):
-        pass
+    def _do_search(self, site: dict, keyword: str, mtype: Optional[MediaType],
+                   cat: Optional[str], page: int = 0) -> List[TorrentInfo]:
+        """执行搜索：列表页 → 逐个详情页 → 提取磁力 → 组装TorrentInfo"""
+        if not self._enabled or not keyword:
+            return []
+
+        if not self._is_bugutv_site(site):
+            return []
+
+        search_cat = cat or ""
+        if not search_cat and mtype:
+            if mtype == MediaType.MOVIE:
+                search_cat = self._cat_movie
+            elif mtype == MediaType.TV:
+                search_cat = self._cat_tv
+
+        items = self._fetch_search_results(keyword, search_cat)
+        if not items:
+            return []
+
+        results = []
+        for i, item in enumerate(items):
+            if self._event.is_set():
+                break
+
+            if i > 0:
+                time.sleep(self._rate_limit)
+
+            magnet = self._fetch_detail_magnet(item["url"])
+
+            torrent = TorrentInfo(
+                site=site.get("id"),
+                site_name=site.get("name", "布谷TV"),
+                site_cookie=self._cookie,
+                site_ua=settings.USER_AGENT,
+                site_proxy=site.get("proxy", False),
+                site_order=site.get("pri", 0),
+                title=item["title"],
+                description=item["title"],
+                enclosure=magnet or "",
+                page_url=item["url"],
+                size=0,
+                seeders=0,
+                peers=0,
+            )
+            results.append(torrent)
+
+        logger.info(f"bugutv 搜索完成: {keyword} → {len(results)} 条结果 "
+                    f"({sum(1 for r in results if r.enclosure)} 条含磁力)")
+        return results
 
     def _fetch_search_results(self, keyword: str, cat: str) -> list:
         """搜索列表页，返回 [{"title": str, "url": str}, ...]"""
