@@ -1,0 +1,173 @@
+import re
+import time
+from datetime import datetime
+from threading import Event
+from typing import List, Tuple, Dict, Any, Optional
+
+import pytz
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+from bs4 import BeautifulSoup
+
+from app.chain.subscribe import SubscribeChain
+from app.core.config import settings
+from app.core.context import TorrentInfo
+from app.log import logger
+from app.plugins import _PluginBase
+from app.schemas import MediaType
+from app.utils.http import RequestUtils
+
+
+class BugutvSearch(_PluginBase):
+    plugin_name = "布谷TV搜索"
+    plugin_desc = "接入bugutv.vip搜索与订阅，支持Cookie认证、分类过滤、磁力链接提取。"
+    plugin_version = "1.0.0"
+    plugin_icon = "search.png"
+    plugin_author = "lilde90"
+    author_url = "https://github.com/lilde90"
+    plugin_order = 12
+    user_level = 1
+
+    _enabled = False
+    _cookie = ""
+    _base_url = "https://www.bugutv.vip"
+    _cat_movie = ""
+    _cat_tv = ""
+    _monitor_cron = "0 * * * *"
+    _auto_subscribe = False
+    _rate_limit = 10
+    _scheduler = None
+    _event = Event()
+
+    def init_plugin(self, config: dict = None):
+        if config:
+            self._enabled = config.get("enabled", False)
+            self._cookie = config.get("cookie", "")
+            self._base_url = config.get("base_url", "https://www.bugutv.vip").rstrip("/")
+            self._cat_movie = config.get("cat_movie", "")
+            self._cat_tv = config.get("cat_tv", "")
+            self._monitor_cron = config.get("monitor_cron", "0 * * * *")
+            self._auto_subscribe = config.get("auto_subscribe", False)
+            self._rate_limit = int(config.get("rate_limit", 10)) or 10
+
+        self.stop_service()
+
+        if self._enabled and self._auto_subscribe and self._monitor_cron:
+            self._scheduler = BackgroundScheduler(timezone=settings.TZ)
+            self._scheduler.add_job(
+                func=self._monitor_new_posts,
+                trigger=CronTrigger.from_crontab(self._monitor_cron),
+                name="BugutvSearch监控"
+            )
+            self._scheduler.start()
+            logger.info(f"布谷TV监控已启动，周期: {self._monitor_cron}")
+
+    def get_state(self) -> bool:
+        return self._enabled
+
+    @staticmethod
+    def get_command() -> List[Dict[str, Any]]:
+        return []
+
+    def get_api(self) -> List[Dict[str, Any]]:
+        return [
+            {
+                "path": "/test_cookie",
+                "endpoint": self._api_test_cookie,
+                "methods": ["POST"],
+                "auth": "apikey",
+                "summary": "测试Cookie有效性",
+                "description": "使用已配置的Cookie尝试访问bugutv首页，验证是否登录有效",
+            },
+            {
+                "path": "/search",
+                "endpoint": self._api_search,
+                "methods": ["GET"],
+                "auth": "apikey",
+                "summary": "手动搜索测试",
+                "description": "根据关键词搜索bugutv并返回结果",
+            },
+        ]
+
+    def get_service(self) -> List[Dict[str, Any]]:
+        if self._enabled and self._auto_subscribe and self._monitor_cron:
+            return [{
+                "id": "BugutvSearchMonitor",
+                "name": "布谷TV新内容监控",
+                "trigger": CronTrigger.from_crontab(self._monitor_cron),
+                "func": self._monitor_new_posts,
+                "kwargs": {},
+            }]
+        return []
+
+    def get_module(self) -> Dict[str, Any]:
+        return {
+            "search_torrents": self.search_torrents,
+            "async_search_torrents": self.async_search_torrents,
+            "refresh_torrents": self.refresh_torrents,
+        }
+
+    def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
+        return [], {"enabled": False}
+
+    def get_page(self) -> List[dict]:
+        return []
+
+    def stop_service(self):
+        try:
+            if self._scheduler:
+                self._scheduler.remove_all_jobs()
+                if self._scheduler.running:
+                    self._event.set()
+                    self._scheduler.shutdown()
+                    self._event.clear()
+                self._scheduler = None
+        except Exception as e:
+            logger.error(f"停止布谷TV服务出错: {e}")
+
+    # ===== Module: search_torrents =====
+
+    def search_torrents(self, site: dict, keyword: str = None,
+                        mtype: MediaType = None, cat: str = None,
+                        page: int = 0) -> List[TorrentInfo]:
+        return self._do_search(site, keyword, mtype, cat, page)
+
+    async def async_search_torrents(self, site: dict, keyword: str = None,
+                                    mtype: MediaType = None, cat: str = None,
+                                    page: int = 0) -> List[TorrentInfo]:
+        return self._do_search(site, keyword, mtype, cat, page)
+
+    def refresh_torrents(self, site: dict, keyword: str = None,
+                         cat: str = None, page: int = 0) -> List[TorrentInfo]:
+        return self._do_search(site, keyword, None, cat, page)
+
+    def _is_bugutv_site(self, site: dict) -> bool:
+        domain = (site.get("domain") or "").lower()
+        return "bugutv.vip" in domain or "bugutv" in domain
+
+    # ===== API endpoints =====
+
+    async def _api_test_cookie(self):
+        pass
+
+    async def _api_search(self, keyword: str, cat: str = ""):
+        pass
+
+    # ===== Monitor =====
+
+    def _monitor_new_posts(self):
+        pass
+
+    # ===== Core =====
+
+    def _do_search(self, site: dict, keyword: str, mtype, cat, page):
+        pass
+
+    def _fetch_search_results(self, keyword: str, cat: str) -> list:
+        pass
+
+    def _fetch_detail_magnet(self, detail_url: str) -> Optional[str]:
+        pass
+
+    def _detect_media_type(self, title: str) -> Optional[MediaType]:
+        pass

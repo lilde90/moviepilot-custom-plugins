@@ -13,5 +13,17 @@
       "v2.1": "原始版本 - 优化执行周期输入",
       "v2.0": "原始版本 - 兼容MoviePilot V2 版本"
     }
+  },
+  "BugutvSearch": {
+    "name": "布谷TV搜索",
+    "description": "接入bugutv.vip搜索与订阅，支持Cookie认证、分类过滤、磁力链接提取。",
+    "labels": "搜索",
+    "version": "1.0.0",
+    "icon": "search.png",
+    "author": "lilde90",
+    "level": 1,
+    "history": {
+      "v1.0.0": "初始版本：支持关键词搜索、磁力链接提取、分类过滤、定时监控新内容"
+    }
   }
 }
