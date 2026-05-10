@@ -32,7 +32,8 @@ def get_kodi_alternative_path(image_path: Path) -> Optional[Path]:
         return None
 
     # thumb/episode thumb → {name}-thumb.jpg
-    if "thumb" in stem and not stem.startswith("season") and not stem.endswith("-thumb"):
+    # 已经是 thumb.jpg 或以 -thumb 结尾的文件不再追加后缀
+    if "thumb" in stem and not stem.startswith("season") and stem != "thumb" and not stem.endswith("-thumb"):
         kodi_path = image_path.parent / f"{image_path.stem}-thumb{suffix}"
         if kodi_path != image_path:
             return kodi_path
