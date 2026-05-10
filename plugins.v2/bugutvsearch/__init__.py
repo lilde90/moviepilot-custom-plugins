@@ -40,6 +40,12 @@ class BugutvSearch(_PluginBase):
     _event = Event()
 
     def init_plugin(self, config: dict = None):
+        try:
+            from bs4 import BeautifulSoup as _bs4_check
+        except ImportError:
+            logger.error("BugutvSearch 缺少依赖: pip install beautifulsoup4 lxml")
+            return
+
         if config:
             self._enabled = config.get("enabled", False)
             self._cookie = config.get("cookie", "")
