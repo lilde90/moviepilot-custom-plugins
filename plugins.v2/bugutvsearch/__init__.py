@@ -164,7 +164,53 @@ class BugutvSearch(_PluginBase):
         pass
 
     def _fetch_search_results(self, keyword: str, cat: str) -> list:
-        pass
+        """搜索列表页，返回 [{"title": str, "url": str}, ...]"""
+        url = f"{self._base_url}/"
+        params = {"s": keyword}
+        if cat:
+            params["cat"] = cat
+
+        req = RequestUtils(
+            cookies=self._cookie,
+            ua=settings.USER_AGENT,
+            timeout=30,
+            content_type="text/html",
+            accept_type="text/html",
+        )
+        try:
+            res = req.get(url, params=params)
+            if not res or res.status_code != 200:
+                logger.error(f"bugutv 搜索请求失败: {res.status_code if res else 'no response'}")
+                return []
+            html = res.text
+        except Exception as e:
+            logger.error(f"bugutv 搜索请求异常: {e}")
+            return []
+
+        if "wp-login.php" in html or "登录" in html:
+            logger.warning("bugutv Cookie可能已过期，返回了登录页面")
+            return []
+
+        soup = BeautifulSoup(html, "lxml")
+        results = []
+
+        for article in soup.select("article"):
+            link = article.select_one("h2.entry-title a, a[rel='bookmark'], .post-title a, h2 a")
+            if link and link.get("href"):
+                title = link.get_text(strip=True)
+                href = link.get("href")
+                if title and href:
+                    results.append({"title": title, "url": href})
+
+        if not results:
+            for a_tag in soup.select("a[href]"):
+                href = a_tag.get("href", "")
+                text = a_tag.get_text(strip=True)
+                if text and href and href != self._base_url and "page" not in href:
+                    results.append({"title": text, "url": href})
+
+        logger.info(f"bugutv 搜索 '{keyword}' 获取 {len(results)} 条结果")
+        return results
 
     def _fetch_detail_magnet(self, detail_url: str) -> Optional[str]:
         pass
