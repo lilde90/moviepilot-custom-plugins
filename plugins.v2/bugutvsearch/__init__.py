@@ -27,6 +27,7 @@ class BugutvSearch(_PluginBase):
     author_url = "https://github.com/lilde90"
     plugin_order = 12
     user_level = 1
+    plugin_config_prefix = "bugutvsearch_"
 
     _enabled = False
     _cookie = ""
@@ -54,19 +55,12 @@ class BugutvSearch(_PluginBase):
             self._cat_tv = config.get("cat_tv", "")
             self._monitor_cron = config.get("monitor_cron", "0 * * * *")
             self._auto_subscribe = config.get("auto_subscribe", False)
-            self._rate_limit = int(config.get("rate_limit", 10)) or 10
+            try:
+                self._rate_limit = int(config.get("rate_limit", 10))
+            except (ValueError, TypeError):
+                self._rate_limit = 10
 
         self.stop_service()
-
-        if self._enabled and self._auto_subscribe and self._monitor_cron:
-            self._scheduler = BackgroundScheduler(timezone=settings.TZ)
-            self._scheduler.add_job(
-                func=self._monitor_new_posts,
-                trigger=CronTrigger.from_crontab(self._monitor_cron),
-                name="BugutvSearch监控"
-            )
-            self._scheduler.start()
-            logger.info(f"布谷TV监控已启动，周期: {self._monitor_cron}")
 
     def get_state(self) -> bool:
         return self._enabled
@@ -536,8 +530,8 @@ class BugutvSearch(_PluginBase):
     def _detect_media_type(self, title: str) -> Optional[MediaType]:
         """根据标题关键词推断媒体类型"""
         tv_patterns = [
-            r'第\s*\d+\s*季', r'S\d{2}', r'S\d{1}\b', r'EP?\d+',
-            r'第\s*\d+\s*集', r'季', r'集',
+            r'第\s*\d+\s*季', r'\bS\d{2}\b', r'\bS\d{1}\b',
+            r'\bEP?\d+\b', r'第\s*\d+\s*集',
         ]
         for pattern in tv_patterns:
             if re.search(pattern, title, re.IGNORECASE):
