@@ -213,7 +213,38 @@ class BugutvSearch(_PluginBase):
         return results
 
     def _fetch_detail_magnet(self, detail_url: str) -> Optional[str]:
-        pass
+        """从详情页提取磁力链接"""
+        req = RequestUtils(
+            cookies=self._cookie,
+            ua=settings.USER_AGENT,
+            timeout=30,
+            content_type="text/html",
+            accept_type="text/html",
+        )
+        try:
+            res = req.get(detail_url)
+            if not res or res.status_code != 200:
+                logger.warning(f"bugutv 详情页请求失败: {detail_url}")
+                return None
+            html = res.text
+        except Exception as e:
+            logger.error(f"bugutv 详情页请求异常: {e}")
+            return None
+
+        # 正则匹配磁力链接
+        magnet_pattern = r'magnet:\?xt=urn:[a-z0-9]+:[a-zA-Z0-9]{32,}'
+        match = re.search(magnet_pattern, html)
+        if match:
+            return match.group(0)
+
+        # 也尝试找磁力链接的 href
+        soup = BeautifulSoup(html, "lxml")
+        for a_tag in soup.select("a[href]"):
+            href = a_tag.get("href", "")
+            if href.startswith("magnet:"):
+                return href
+
+        return None
 
     def _detect_media_type(self, title: str) -> Optional[MediaType]:
         pass
